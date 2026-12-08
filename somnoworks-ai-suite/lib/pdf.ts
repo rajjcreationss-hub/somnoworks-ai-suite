@@ -1,18 +1,7 @@
-import PDFParser from "pdf2json";
+import { extractText } from "unpdf";
 
 export async function extractPdfText(pdfBuffer: Buffer): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const pdfParser = new PDFParser();
-
-    pdfParser.on("pdfParser_dataError", (err: Error | { parserError: Error }) => {
-  reject(err instanceof Error ? err : err.parserError);
-});
-
-    pdfParser.on("pdfParser_dataReady", () => {
-      const text = pdfParser.getRawTextContent();
-      resolve(text);
-    });
-
-    pdfParser.parseBuffer(pdfBuffer);
-  });
+  const uint8Array = new Uint8Array(pdfBuffer);
+  const { text } = await extractText(uint8Array, { mergePages: true });
+  return text;
 }
