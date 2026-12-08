@@ -1,19 +1,18 @@
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import PDFParser from "pdf2json";
 
 export async function extractPdfText(pdfBuffer: Buffer): Promise<string> {
-  const uint8Array = new Uint8Array(pdfBuffer);
-  const loadingTask = pdfjsLib.getDocument({ data: uint8Array });
-  const pdf = await loadingTask.promise;
+  return new Promise((resolve, reject) => {
+    const pdfParser = new PDFParser();
 
-  let fullText = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const pageText = content.items
-      .map((item) => ("str" in item ? item.str : ""))
-      .join(" ");
-    fullText += pageText + "\n";
-  }
+    pdfParser.on("pdfParser_dataError", (err: { parserError: Error }) => {
+      reject(err.parserError);
+    });
 
-  return fullText;
+    pdfParser.on("pdfParser_dataReady", () => {
+      const text = pdfParser.getRawTextContent();
+      resolve(text);
+    });
+
+    pdfParser.parseBuffer(pdfBuffer);
+  });
 }
