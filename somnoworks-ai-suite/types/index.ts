@@ -7,6 +7,7 @@ export interface SleepStudyData {
   weight: string;
   bmi: string;
   study_date: string;
+  recording_duration_min: number | null;
   ahi_3pct: string;
   ahi_4pct: string | null;
   rdi_3pct: string;
@@ -34,11 +35,14 @@ export interface ProcessPatientRequest {
 
 export interface ProcessPatientResponse {
   success: boolean;
-  patient_name: string;
-  diagnosis: string;
-  excel_base64: string;             // populated PI Excel as base64
-  excel_filename: string;
-  hst_pdf_name_1: string;
+  rejected?: boolean;               // true when validation rules rejected the study
+  issues?: string[];                // one line per problem, e.g. "file.pdf: missing height"
+  message?: string;                 // precise rejection alert for the office
+  patient_name?: string;
+  suggested_diagnosis?: string;     // AHI-based reference only; NOT written to the report
+  excel_base64?: string;            // populated PI Excel as base64
+  excel_filename?: string;          // "PI - Last, First.xlsx"
+  hst_pdf_name_1?: string;          // "HST - Last, First - 1.pdf"
   hst_pdf_name_2?: string;
   drive_file_id_1?: string;         // Google Drive file ID after upload
   drive_file_id_2?: string;

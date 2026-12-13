@@ -8,10 +8,14 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
     success: boolean;
+    rejected?: boolean;
+    message?: string;
+    issues?: string[];
     patient_name?: string;
-    diagnosis?: string;
     excel_base64?: string;
     excel_filename?: string;
+    hst_pdf_name_1?: string;
+    hst_pdf_name_2?: string;
     error?: string;
   } | null>(null);
 
@@ -128,8 +132,19 @@ export default function Home() {
               <p style={{ margin: "0 0 0.5rem", fontWeight: 600, fontSize: "1.1rem" }}>
                 Patient: {result.patient_name}
               </p>
-              <p style={{ margin: "0 0 1rem", color: "#444" }}>
-                Diagnosis: <strong>{result.diagnosis}</strong>
+              <p style={{ margin: "0 0 0.5rem", color: "#444" }}>
+                Diagnosis: <strong>left blank for the physician to select</strong>
+              </p>
+              <p style={{ margin: "0 0 1rem", color: "#444", fontSize: "0.9rem" }}>
+                Files: {result.excel_filename}
+                <br />
+                {result.hst_pdf_name_1}
+                {result.hst_pdf_name_2 ? (
+                  <>
+                    <br />
+                    {result.hst_pdf_name_2}
+                  </>
+                ) : null}
               </p>
               <button
                 onClick={downloadExcel}
@@ -145,6 +160,17 @@ export default function Home() {
               >
                 Download Excel Report
               </button>
+            </>
+          ) : result.rejected ? (
+            <>
+              <p style={{ margin: "0 0 0.5rem", color: "#b91c1c", fontWeight: 600 }}>
+                {result.message}
+              </p>
+              <ul style={{ margin: 0, paddingLeft: "1.25rem", color: "#b91c1c" }}>
+                {(result.issues || []).map((issue, i) => (
+                  <li key={i}>{issue}</li>
+                ))}
+              </ul>
             </>
           ) : (
             <p style={{ margin: 0, color: "#b91c1c" }}>

@@ -1,17 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractPdfText } from "@/lib/pdf";
 import { extractSleepData } from "@/lib/extract";
-import { populateExcel } from "@/lib/excel";
+import { populateExcel, suggestDiagnosis, maxAhi, orderNights } from "@/lib/excel";
 import { uploadPdfToDrive } from "@/lib/drive";
-import { ProcessPatientRequest, ProcessPatientResponse } from "@/types";
+import { cleanName, hstFileName, piFileName } from "@/lib/naming";
+import { validateNight, describeIssues, buildRejectionMessage } from "@/lib/validate";
+import { ProcessPatientRequest, ProcessPatientResponse, SleepStudyData } from "@/types";
 import fs from "fs";
 import path from "path";
+
+interface Night {
+  data: SleepStudyData;
+  buffer: Buffer;
+  fileName: string;
+}
 
 // Load PI template from public folder
 function getTemplateBase64(): string {
   const templatePath = path.join(process.cwd(), "public", "PI_TEMPLATE.xlsx");
   const buffer = fs.readFileSync(templatePath);
   return buffer.toString("base64");
+}
+
+async function readNight(base64: string, fileName: string): Promise<Night> {
+  const buffer = Buffer.from(base64, "base64");
+  const text = await extractPdfText(buffer);
+  const data = await extractSleepData(text);
+  return { data, buffer, fileName };
 }
 
 export async function POST(req: NextRequest) {
@@ -29,33 +44,45 @@ export async function POST(req: NextRequest) {
       google_drive_folder_id,
     } = body;
 
-    // ── Extract Night 1 ───────────────────────────────────────────────────────
-    const night1Buffer = Buffer.from(night1_pdf_base64, "base64");
-    const night1Text = await extractPdfText(night1Buffer);
-    const night1Data = await extractSleepData(night1Text);
-
-    // ── Extract Night 2 (optional) ────────────────────────────────────────────
-    let night2Data = null;
-    let night2Buffer: Buffer | null = null;
+    // ── Extract both nights ───────────────────────────────────────────────────
+    const uploaded: Night[] = [await readNight(night1_pdf_base64, night1_pdf_name || "Night 1 PDF")];
     if (night2_pdf_base64) {
-      night2Buffer = Buffer.from(night2_pdf_base64, "base64");
-      const night2Text = await extractPdfText(night2Buffer);
-      night2Data = await extractSleepData(night2Text);
+      uploaded.push(await readNight(night2_pdf_base64, night2_pdf_name || "Night 2 PDF"));
     }
 
-    // ── Build patient name & HST filenames ────────────────────────────────────
-    const last  = (night1Data.patient_last_name  || "Unknown").replace(/\s+/g, "");
-    const first = (night1Data.patient_first_name || "").replace(/\s+/g, "");
-    const hstName1 = `HST-${last}-${first}-1.pdf`;
-    const hstName2 = night2Data ? `HST-${last}-${first}-2.pdf` : undefined;
-    const excelName = `PI_${last}_${first}.xlsx`;
+    // ── Rejection rules: names, height, weight, 5-hour minimum per night ──────
+    const issues = uploaded.flatMap((n) => describeIssues(n.fileName, validateNight(n.data)));
+    if (issues.length > 0) {
+      const first = cleanName(uploaded[0].data.patient_first_name);
+      const last = cleanName(uploaded[0].data.patient_last_name);
+      const patient = last && first ? `${last}, ${first}` : last || first;
+      const rejection: ProcessPatientResponse = {
+        success: false,
+        rejected: true,
+        issues,
+        message: buildRejectionMessage(patient, issues),
+        patient_name: patient || undefined,
+      };
+      return NextResponse.json(rejection, { status: 422 });
+    }
 
-    // ── Populate Excel ────────────────────────────────────────────────────────
-    const templateBase64 = getTemplateBase64();
-    const excelBuffer = populateExcel(
-      templateBase64,
-      night1Data,
-      night2Data,
+    // ── Put the nights in date order (earlier study = Night 1) ────────────────
+    let night1 = uploaded[0];
+    let night2: Night | null = uploaded[1] ?? null;
+    if (night2) [night1, night2] = orderNights(night1, night2);
+
+    // ── File names: "HST - Last, First - 1.pdf" and "PI - Last, First.xlsx" ──
+    const last = cleanName(night1.data.patient_last_name);
+    const first = cleanName(night1.data.patient_first_name);
+    const hstName1 = hstFileName(last, first, 1);
+    const hstName2 = night2 ? hstFileName(last, first, 2) : undefined;
+    const excelName = piFileName(last, first);
+
+    // ── Populate Excel (diagnosis left blank for the physician) ───────────────
+    const excelBuffer = await populateExcel(
+      getTemplateBase64(),
+      night1.data,
+      night2 ? night2.data : null,
       referring_doctor,
       referral_date,
       test_type
@@ -66,25 +93,16 @@ export async function POST(req: NextRequest) {
     let driveId2: string | undefined;
 
     if (google_drive_folder_id) {
-      driveId1 = await uploadPdfToDrive(night1Buffer, hstName1, google_drive_folder_id);
-      if (night2Buffer && hstName2) {
-        driveId2 = await uploadPdfToDrive(night2Buffer, hstName2, google_drive_folder_id);
+      driveId1 = await uploadPdfToDrive(night1.buffer, hstName1, google_drive_folder_id);
+      if (night2 && hstName2) {
+        driveId2 = await uploadPdfToDrive(night2.buffer, hstName2, google_drive_folder_id);
       }
     }
 
-    // ── Determine diagnosis ───────────────────────────────────────────────────
-    const ahi = parseFloat(night1Data.ahi_3pct) || 0;
-    const ahi2 = night2Data ? parseFloat(night2Data.ahi_3pct) || 0 : 0;
-    const maxAhi = Math.max(ahi, ahi2);
-    const diagnosis =
-      maxAhi < 5  ? "NO CLINICAL SIGNS OF OSA" :
-      maxAhi < 15 ? "MILD" :
-      maxAhi < 30 ? "MODERATE" : "SEVERE";
-
     const response: ProcessPatientResponse = {
       success: true,
-      patient_name: `${last} ${first}`.trim(),
-      diagnosis,
+      patient_name: `${last}, ${first}`,
+      suggested_diagnosis: suggestDiagnosis(maxAhi(night1.data, night2 ? night2.data : null)),
       excel_base64: excelBuffer.toString("base64"),
       excel_filename: excelName,
       hst_pdf_name_1: hstName1,

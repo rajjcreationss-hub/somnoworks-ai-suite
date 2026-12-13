@@ -1,5 +1,8 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { SleepStudyData } from "@/types";
+import { cleanName, studyDateValue } from "@/lib/naming";
+
+const BLACK = { argb: "FF000000" };
 
 function parseDate(dateStr: string): string {
   if (!dateStr) return "";
@@ -19,44 +22,46 @@ function safeNum(val: string | null | undefined): number | null {
   return isNaN(n) ? null : n;
 }
 
-function determineDiagnosis(ahi: number | null): string {
+// AHI-based reference only. It is NOT written to the report: the physician picks the diagnosis.
+export function suggestDiagnosis(ahi: number | null): string {
   if (ahi === null || ahi < 5) return "NO CLINICAL SIGNS OF OSA";
   if (ahi < 15) return "MILD";
   if (ahi < 30) return "MODERATE";
   return "SEVERE";
 }
 
-export function populateExcel(
+export async function populateExcel(
   templateBase64: string,
   night1: SleepStudyData,
   night2: SleepStudyData | null,
   referringDoctor = "",
   referralDate = "",
   testType = "HST"
-): Buffer {
-  // Load template from base64
-  const templateBuffer = Buffer.from(templateBase64, "base64");
-  const wb = XLSX.read(templateBuffer, { type: "buffer", cellStyles: true });
-  const ws = wb.Sheets[wb.SheetNames[0]];
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(templateBase64, "base64") as unknown as ExcelJS.Buffer);
+  const ws = wb.worksheets[0];
 
+  // Writing through ExcelJS keeps the template's borders, fills, bold and merged cells.
+  // Values are always black, per Joe.
   function setCell(addr: string, value: string | number | null) {
-    if (value === null || value === undefined) return;
-    if (!ws[addr]) ws[addr] = {};
-    ws[addr].v = value;
-    ws[addr].t = typeof value === "number" ? "n" : "s";
+    if (value === null || value === undefined || value === "") return;
+    const cell = ws.getCell(addr);
+    cell.value = value;
+    cell.font = { ...cell.font, color: BLACK, bold: false };
   }
 
   // Patient info
-  const name = `${night1.patient_last_name || ""} ${night1.patient_first_name || ""}`.trim();
-  setCell("B3", name || "");
+  const name = `${cleanName(night1.patient_last_name)} ${cleanName(night1.patient_first_name)}`.trim();
+  setCell("B3", name);
   setCell("H3", referralDate);
   setCell("H4", parseDate(night1.dob));
   setCell("H5", night1.gender);
   setCell("H6", night1.height);
   setCell("H7", night1.weight);
-  setCell("H8", night1.bmi.replace(/[^\d.]/g, ""));
+  setCell("H8", (night1.bmi ?? "").replace(/[^\d.]/g, ""));
 
-  // Study dates
+  // Study dates (route sorts the nights, so Night 1 is the earlier study)
   setCell("B4", parseDate(night1.study_date));
   if (night2) setCell("B5", parseDate(night2.study_date));
 
@@ -92,15 +97,25 @@ export function populateExcel(
     setCell("E22", night2.sleep_efficiency);
   }
 
-  // Diagnosis
-  let ahi = safeNum(night1.ahi_3pct);
-  if (night2) {
-    const ahi2 = safeNum(night2.ahi_3pct);
-    if (ahi2 !== null && (ahi === null || ahi2 > ahi)) ahi = ahi2;
-  }
-  setCell("B24", determineDiagnosis(ahi));
+  // Diagnosis (B24) is intentionally left blank: the physician selects it.
 
-  // Write to buffer
-  const out = XLSX.write(wb, { type: "buffer", bookType: "xlsx", cellStyles: true });
-  return Buffer.from(out);
+  const out = await wb.xlsx.writeBuffer();
+  return Buffer.from(out as ArrayBuffer);
+}
+
+// Highest AHI across nights, used only for the reference suggestion.
+export function maxAhi(night1: SleepStudyData, night2: SleepStudyData | null): number | null {
+  const a = safeNum(night1.ahi_3pct);
+  const b = night2 ? safeNum(night2.ahi_3pct) : null;
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
+}
+
+// Orders two nights by study date (earlier first). Unreadable dates keep upload order.
+export function orderNights<T extends { data: SleepStudyData }>(a: T, b: T): [T, T] {
+  const da = studyDateValue(a.data.study_date);
+  const db = studyDateValue(b.data.study_date);
+  if (da !== null && db !== null && db < da) return [b, a];
+  return [a, b];
 }

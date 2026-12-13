@@ -18,6 +18,8 @@ IMPORTANT NOTES:
 - Sleep Efficiency: return as percentage string e.g. "97%".
 - Study Date: format as MM/DD/YYYY.
 - DOB: format as MM/DD/YYYY.
+- Patient names: copy exactly as printed, in their original script. Do not translate or transliterate.
+- recording_duration_min: the total recording Duration in MINUTES as a number (e.g. "Duration 3.2 h (191 min)" -> 191). null if not present.
 
 {
   "patient_first_name": null,
@@ -28,6 +30,7 @@ IMPORTANT NOTES:
   "weight": "",
   "bmi": "",
   "study_date": "",
+  "recording_duration_min": null,
   "ahi_3pct": "",
   "ahi_4pct": null,
   "rdi_3pct": "",
@@ -63,5 +66,19 @@ export async function extractSleepData(pdfText: string): Promise<SleepStudyData>
 
   const raw = response.choices[0].message.content;
   if (!raw) throw new Error("No response from GPT-4o");
-  return JSON.parse(raw) as SleepStudyData;
+  const data = JSON.parse(raw) as SleepStudyData;
+
+  // Recording duration drives the 5-hour rule, so read it deterministically from the
+  // report text first and only fall back to GPT-4o if the pattern is not found.
+  const gpt = Number(data.recording_duration_min);
+  data.recording_duration_min =
+    durationFromText(pdfText) ?? (Number.isFinite(gpt) && gpt > 0 ? gpt : null);
+
+  return data;
+}
+
+// Matches the report's "3.2 h (191 min)" and returns the minutes.
+function durationFromText(text: string): number | null {
+  const m = text.match(/(\d+(?:\.\d+)?)\s*h\s*\(\s*(\d+)\s*min\s*\)/i);
+  return m ? parseInt(m[2], 10) : null;
 }
