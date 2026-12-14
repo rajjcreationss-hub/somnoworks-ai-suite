@@ -19,6 +19,17 @@ export function piFileName(last: string, first: string): string {
   return `PI - ${safe(last)}, ${safe(first)}.xlsx`;
 }
 
+// Birthdays come back from the model as 1977-01-02 or 01/02/1977 (month first). Normalise to
+// 1977-01-02 so file names are unambiguous and two nights compare equal.
+export function isoDob(s: string | null | undefined): string {
+  const t = cleanName(s);
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  return t;
+}
+
 // Names for the file and the PI when the report has a blank name. Nothing is invented:
 // the missing part is marked, and a fully blank name falls back to the date of birth so
 // the office can still tell whose study it is.
@@ -30,7 +41,7 @@ export function fallbackNames(
   const l = cleanName(last);
   const f = cleanName(first);
   if (l && f) return { last: l, first: f, missing: false };
-  const d = cleanName(dob);
+  const d = isoDob(dob);
   if (!l && !f) return { last: "NAME MISSING", first: d ? `DOB ${d}` : "NO DOB", missing: true };
   return { last: l || "LAST NAME MISSING", first: f || "FIRST NAME MISSING", missing: true };
 }
@@ -45,8 +56,8 @@ export function sameIdentity(
   a: { patient_first_name: string | null; patient_last_name: string | null; dob: string; gender: string },
   b: { patient_first_name: string | null; patient_last_name: string | null; dob: string; gender: string }
 ): { same: boolean; reason?: string } {
-  const da = digits(a.dob);
-  const db = digits(b.dob);
+  const da = digits(isoDob(a.dob));
+  const db = digits(isoDob(b.dob));
   if (da && db && da !== db) return { same: false, reason: "dates of birth differ" };
 
   const ga = cleanName(a.gender).toLowerCase();
