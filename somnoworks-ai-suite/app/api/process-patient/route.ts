@@ -2,12 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { extractPdfText } from "@/lib/pdf";
 import { extractSleepData } from "@/lib/extract";
 import { populateExcel, suggestDiagnosis, maxAhi, orderNights } from "@/lib/excel";
-import { uploadPdfToDrive } from "@/lib/drive";
-import { cleanName, hstFileName, piFileName } from "@/lib/naming";
-import { validateNight, describeIssues, buildRejectionMessage } from "@/lib/validate";
-import { ProcessPatientRequest, ProcessPatientResponse, SleepStudyData } from "@/types";
+import { filingConfigured, fileToDrive, FileToSave, SavedFile } from "@/lib/filing";
+import { cleanName, fallbackNames, hstFileName, piFileName, sameIdentity } from "@/lib/naming";
+import { checkNight, PATIENT_REDO_TEXT } from "@/lib/validate";
+import { ProcessPatientRequest, ProcessPatientResponse, SleepStudyData, StudyResult } from "@/types";
 import fs from "fs";
 import path from "path";
+
+// Two GPT-4o reads plus Drive filing can run longer than the 10-second default.
+export const maxDuration = 60;
+
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 interface Night {
   data: SleepStudyData;
@@ -41,74 +46,113 @@ export async function POST(req: NextRequest) {
       referring_doctor = "",
       referral_date = "",
       test_type = "HST",
-      google_drive_folder_id,
     } = body;
 
-    // ── Extract both nights ───────────────────────────────────────────────────
-    const uploaded: Night[] = [await readNight(night1_pdf_base64, night1_pdf_name || "Night 1 PDF")];
-    if (night2_pdf_base64) {
-      uploaded.push(await readNight(night2_pdf_base64, night2_pdf_name || "Night 2 PDF"));
+    // ── Extract both nights (in parallel) ─────────────────────────────────────
+    const uploaded: Night[] = await Promise.all([
+      readNight(night1_pdf_base64, night1_pdf_name || "Night 1 PDF"),
+      ...(night2_pdf_base64
+        ? [readNight(night2_pdf_base64, night2_pdf_name || "Night 2 PDF")]
+        : []),
+    ]);
+
+    // ── Joe's rule: never block. Accept every report, build the PI, and flag problems. ──
+    // Two files that are clearly different patients are never merged into one PI.
+    let groups: Night[][];
+    let differentPatients: string | undefined;
+    if (uploaded.length === 2) {
+      const match = sameIdentity(uploaded[0].data, uploaded[1].data);
+      if (!match.same) {
+        differentPatients = `${uploaded[0].fileName} and ${uploaded[1].fileName} look like different patients (${match.reason}), so each got its own PI.`;
+        groups = [[uploaded[0]], [uploaded[1]]];
+      } else {
+        groups = [orderNights(uploaded[0], uploaded[1])];
+      }
+    } else {
+      groups = [[uploaded[0]]];
     }
 
-    // ── Rejection rules: names, height, weight, 5-hour minimum per night ──────
-    const issues = uploaded.flatMap((n) => describeIssues(n.fileName, validateNight(n.data)));
-    if (issues.length > 0) {
-      const first = cleanName(uploaded[0].data.patient_first_name);
-      const last = cleanName(uploaded[0].data.patient_last_name);
-      const patient = last && first ? `${last}, ${first}` : last || first;
-      const rejection: ProcessPatientResponse = {
-        success: false,
-        rejected: true,
-        issues,
-        message: buildRejectionMessage(patient, issues),
-        patient_name: patient || undefined,
-      };
-      return NextResponse.json(rejection, { status: 422 });
-    }
+    const templateBase64 = getTemplateBase64();
+    const studies: StudyResult[] = [];
+    const toSave: FileToSave[] = [];
 
-    // ── Put the nights in date order (earlier study = Night 1) ────────────────
-    let night1 = uploaded[0];
-    let night2: Night | null = uploaded[1] ?? null;
-    if (night2) [night1, night2] = orderNights(night1, night2);
+    for (const group of groups) {
+      const night1 = group[0];
+      const night2: Night | null = group[1] ?? null;
 
-    // ── File names: "HST - Last, First - 1.pdf" and "PI - Last, First.xlsx" ──
-    const last = cleanName(night1.data.patient_last_name);
-    const first = cleanName(night1.data.patient_first_name);
-    const hstName1 = hstFileName(last, first, 1);
-    const hstName2 = night2 ? hstFileName(last, first, 2) : undefined;
-    const excelName = piFileName(last, first);
+      // Flags from every night in this study
+      const checks = group.map((n) => ({ n, check: checkNight(n.data) }));
+      const notes = checks.flatMap(({ n, check }) => check.notes.map((t) => `${n.fileName}: ${t}`));
+      if (differentPatients) notes.push(differentPatients);
+      const needsText = checks.some(({ check }) => check.redoText);
 
-    // ── Populate Excel (diagnosis left blank for the physician) ───────────────
-    const excelBuffer = await populateExcel(
-      getTemplateBase64(),
-      night1.data,
-      night2 ? night2.data : null,
-      referring_doctor,
-      referral_date,
-      test_type
-    );
+      // File names: "HST - Last, First - 1.pdf" and "PI - Last, First.xlsx".
+      // A blank name falls back to "NAME MISSING, DOB ..." so nothing is lost.
+      const ids = fallbackNames(
+        cleanName(night1.data.patient_last_name) || cleanName(night2?.data.patient_last_name),
+        cleanName(night1.data.patient_first_name) || cleanName(night2?.data.patient_first_name),
+        night1.data.dob || night2?.data.dob
+      );
+      const hstName1 = hstFileName(ids.last, ids.first, 1);
+      const hstName2 = night2 ? hstFileName(ids.last, ids.first, 2) : undefined;
+      const excelName = piFileName(ids.last, ids.first);
 
-    // ── Upload PDFs to Google Drive ───────────────────────────────────────────
-    let driveId1: string | undefined;
-    let driveId2: string | undefined;
+      // The PI shows the same fallback name, so a blank name is obvious on the page
+      const forExcel = (d: SleepStudyData): SleepStudyData => ({
+        ...d,
+        patient_last_name: ids.last,
+        patient_first_name: ids.first,
+      });
 
-    if (google_drive_folder_id) {
-      driveId1 = await uploadPdfToDrive(night1.buffer, hstName1, google_drive_folder_id);
+      // Populate Excel (diagnosis left blank for the physician)
+      const excelBuffer = await populateExcel(
+        templateBase64,
+        forExcel(night1.data),
+        night2 ? forExcel(night2.data) : null,
+        referring_doctor,
+        referral_date,
+        test_type
+      );
+
+      const note = notes.length ? `FLAGGED: ${notes.join(" | ")}` : undefined;
+      toSave.push({ kind: "HST", name: hstName1, mimeType: "application/pdf", base64: night1.buffer.toString("base64"), note });
       if (night2 && hstName2) {
-        driveId2 = await uploadPdfToDrive(night2.buffer, hstName2, google_drive_folder_id);
+        toSave.push({ kind: "HST", name: hstName2, mimeType: "application/pdf", base64: night2.buffer.toString("base64"), note });
+      }
+      toSave.push({ kind: "PI", name: excelName, mimeType: XLSX_MIME, base64: excelBuffer.toString("base64"), note });
+
+      studies.push({
+        patient_name: `${ids.last}, ${ids.first}`,
+        name_missing: ids.missing,
+        notes,
+        needs_patient_text: needsText,
+        patient_text: needsText ? PATIENT_REDO_TEXT : undefined,
+        suggested_diagnosis: suggestDiagnosis(maxAhi(night1.data, night2 ? night2.data : null)),
+        excel_base64: excelBuffer.toString("base64"),
+        excel_filename: excelName,
+        hst_pdf_names: hstName2 ? [hstName1, hstName2] : [hstName1],
+      });
+    }
+
+    // ── File HST PDFs and the PIs in the 2027 Drive folders ───────────────────
+    // A filing failure never loses the Excel: the person can still download it.
+    let driveLinks: SavedFile[] | undefined;
+    let filingError: string | undefined;
+
+    if (filingConfigured()) {
+      try {
+        driveLinks = await fileToDrive(toSave);
+      } catch (e) {
+        filingError = e instanceof Error ? e.message : String(e);
       }
     }
 
     const response: ProcessPatientResponse = {
       success: true,
-      patient_name: `${last}, ${first}`,
-      suggested_diagnosis: suggestDiagnosis(maxAhi(night1.data, night2 ? night2.data : null)),
-      excel_base64: excelBuffer.toString("base64"),
-      excel_filename: excelName,
-      hst_pdf_name_1: hstName1,
-      hst_pdf_name_2: hstName2,
-      drive_file_id_1: driveId1,
-      drive_file_id_2: driveId2,
+      studies,
+      different_patients: differentPatients,
+      drive_links: driveLinks,
+      filing_error: filingError,
     };
 
     return NextResponse.json(response);

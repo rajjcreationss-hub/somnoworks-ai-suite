@@ -1,8 +1,12 @@
 import { SleepStudyData } from "@/types";
 import { cleanName } from "@/lib/naming";
 
-// Joe's rule: each night must record over 5 hours.
+// Joe's rule: each night should record at least 5 hours.
 export const MIN_RECORDING_MINUTES = 300;
+
+// Exact wording Joe supplied for the patient.
+export const PATIENT_REDO_TEXT =
+  "Sleep Study has been rejected due to inadequate data - Lack of complete first & last name, date of birth, or minimum 5 hours of sleep data. Please redo. TY. Somnoworks";
 
 // English letters plus space, apostrophe, period and hyphen.
 const ENGLISH_NAME = /^[A-Za-z][A-Za-z '.\-]*$/;
@@ -16,41 +20,51 @@ function hasNumber(value: string | null | undefined): boolean {
   return /\d/.test(value ?? "");
 }
 
-// Returns the problems found in a single night. Empty array means the night passes.
-export function validateNight(data: SleepStudyData): string[] {
-  const problems: string[] = [];
+export interface NightCheck {
+  notes: string[];     // everything worth flagging to the office
+  redoText: boolean;   // true when the patient should get the redo text
+}
+
+// Nothing here blocks a report. Joe's rule: always accept and generate the PI, flag the
+// problem, and text the patient to redo when the data is inadequate.
+export function checkNight(data: SleepStudyData): NightCheck {
+  const notes: string[] = [];
+  let redoText = false;
 
   const first = cleanName(data.patient_first_name);
   const last = cleanName(data.patient_last_name);
 
-  const missing: string[] = [];
-  if (!first) missing.push("first name");
-  if (!last) missing.push("last name");
-  if (!hasNumber(data.height)) missing.push("height");
-  if (!hasNumber(data.weight)) missing.push("weight");
-  if (missing.length) problems.push(`missing ${joinList(missing)}`);
+  const missingName: string[] = [];
+  if (!first) missingName.push("first name");
+  if (!last) missingName.push("last name");
+  if (missingName.length) {
+    notes.push(`missing ${joinList(missingName)}`);
+    redoText = true;
+  }
 
   const badNames: string[] = [];
   if (first && !ENGLISH_NAME.test(first)) badNames.push("first name");
   if (last && !ENGLISH_NAME.test(last)) badNames.push("last name");
-  if (badNames.length) problems.push(`${joinList(badNames)} must use English letters only`);
+  if (badNames.length) notes.push(`${joinList(badNames)} not in English letters`);
+
+  if (!hasNumber(data.dob)) {
+    notes.push("missing date of birth");
+    redoText = true;
+  }
+
+  const missingBody: string[] = [];
+  if (!hasNumber(data.height)) missingBody.push("height");
+  if (!hasNumber(data.weight)) missingBody.push("weight");
+  if (missingBody.length) notes.push(`missing ${joinList(missingBody)}`);
 
   const mins = data.recording_duration_min;
   if (mins === null || mins === undefined || !Number.isFinite(mins)) {
-    problems.push("recording duration could not be read");
+    notes.push("recording duration could not be read");
+    redoText = true;
   } else if (mins < MIN_RECORDING_MINUTES) {
-    problems.push(`recording is ${(mins / 60).toFixed(1)} hours (minimum is 5 hours)`);
+    notes.push(`recording is ${(mins / 60).toFixed(1)} hours (minimum is 5 hours)`);
+    redoText = true;
   }
 
-  return problems;
-}
-
-// One line per file, e.g. "HST-Sierra.pdf: missing height; recording is 3.2 hours (minimum is 5 hours)"
-export function describeIssues(fileName: string, problems: string[]): string[] {
-  return problems.length ? [`${fileName}: ${problems.join("; ")}`] : [];
-}
-
-export function buildRejectionMessage(patient: string, issues: string[]): string {
-  const who = patient ? ` for ${patient}` : "";
-  return `Rejected${who}. ${issues.join(". ")}. Please resubmit with complete information.`;
+  return { notes, redoText };
 }

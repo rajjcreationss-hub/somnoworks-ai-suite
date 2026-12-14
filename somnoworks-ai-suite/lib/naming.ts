@@ -19,6 +19,51 @@ export function piFileName(last: string, first: string): string {
   return `PI - ${safe(last)}, ${safe(first)}.xlsx`;
 }
 
+// Names for the file and the PI when the report has a blank name. Nothing is invented:
+// the missing part is marked, and a fully blank name falls back to the date of birth so
+// the office can still tell whose study it is.
+export function fallbackNames(
+  last: string,
+  first: string,
+  dob: string | null | undefined
+): { last: string; first: string; missing: boolean } {
+  const l = cleanName(last);
+  const f = cleanName(first);
+  if (l && f) return { last: l, first: f, missing: false };
+  const d = cleanName(dob);
+  if (!l && !f) return { last: "NAME MISSING", first: d ? `DOB ${d}` : "NO DOB", missing: true };
+  return { last: l || "LAST NAME MISSING", first: f || "FIRST NAME MISSING", missing: true };
+}
+
+function digits(s: string | null | undefined): string {
+  return (s ?? "").replace(/\D/g, "");
+}
+
+// Do two reports belong to the same patient? Only a definite mismatch says no: a missing
+// value never counts against a match. Returns the reason when they differ.
+export function sameIdentity(
+  a: { patient_first_name: string | null; patient_last_name: string | null; dob: string; gender: string },
+  b: { patient_first_name: string | null; patient_last_name: string | null; dob: string; gender: string }
+): { same: boolean; reason?: string } {
+  const da = digits(a.dob);
+  const db = digits(b.dob);
+  if (da && db && da !== db) return { same: false, reason: "dates of birth differ" };
+
+  const ga = cleanName(a.gender).toLowerCase();
+  const gb = cleanName(b.gender).toLowerCase();
+  if (ga && gb && ga !== gb) return { same: false, reason: "genders differ" };
+
+  const la = cleanName(a.patient_last_name).toLowerCase();
+  const lb = cleanName(b.patient_last_name).toLowerCase();
+  if (la && lb && la !== lb) return { same: false, reason: "last names differ" };
+
+  const fa = cleanName(a.patient_first_name).toLowerCase();
+  const fb = cleanName(b.patient_first_name).toLowerCase();
+  if (fa && fb && fa !== fb) return { same: false, reason: "first names differ" };
+
+  return { same: true };
+}
+
 // Parses MM/DD/YYYY or YYYY-MM-DD into a sortable number, or null if unreadable.
 export function studyDateValue(dateStr: string | null | undefined): number | null {
   if (!dateStr) return null;

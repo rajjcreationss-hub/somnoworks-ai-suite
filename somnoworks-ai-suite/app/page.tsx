@@ -8,14 +8,19 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
     success: boolean;
-    rejected?: boolean;
-    message?: string;
-    issues?: string[];
-    patient_name?: string;
-    excel_base64?: string;
-    excel_filename?: string;
-    hst_pdf_name_1?: string;
-    hst_pdf_name_2?: string;
+    studies?: {
+      patient_name: string;
+      name_missing: boolean;
+      notes: string[];
+      needs_patient_text: boolean;
+      patient_text?: string;
+      excel_base64: string;
+      excel_filename: string;
+      hst_pdf_names: string[];
+    }[];
+    different_patients?: string;
+    drive_links?: { kind: string; name: string; url: string }[];
+    filing_error?: string;
     error?: string;
   } | null>(null);
 
@@ -57,16 +62,15 @@ export default function Home() {
     }
   };
 
-  const downloadExcel = () => {
-    if (!result?.excel_base64) return;
+  const downloadExcel = (base64: string, filename: string) => {
     const blob = new Blob(
-      [Uint8Array.from(atob(result.excel_base64), (c) => c.charCodeAt(0))],
+      [Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))],
       { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
     );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = result.excel_filename || "PI_Report.xlsx";
+    a.download = filename || "PI_Report.xlsx";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -127,50 +131,95 @@ export default function Home() {
             border: `1px solid ${result.success ? "#86efac" : "#fca5a5"}`,
           }}
         >
-          {result.success ? (
+          {result.success && result.studies ? (
             <>
-              <p style={{ margin: "0 0 0.5rem", fontWeight: 600, fontSize: "1.1rem" }}>
-                Patient: {result.patient_name}
-              </p>
-              <p style={{ margin: "0 0 0.5rem", color: "#444" }}>
-                Diagnosis: <strong>left blank for the physician to select</strong>
-              </p>
-              <p style={{ margin: "0 0 1rem", color: "#444", fontSize: "0.9rem" }}>
-                Files: {result.excel_filename}
-                <br />
-                {result.hst_pdf_name_1}
-                {result.hst_pdf_name_2 ? (
-                  <>
-                    <br />
-                    {result.hst_pdf_name_2}
-                  </>
-                ) : null}
-              </p>
-              <button
-                onClick={downloadExcel}
-                style={{
-                  backgroundColor: "#16a34a",
-                  color: "white",
-                  border: "none",
-                  padding: "0.6rem 1.5rem",
-                  borderRadius: "6px",
-                  fontSize: "0.95rem",
-                  cursor: "pointer",
-                }}
-              >
-                Download Excel Report
-              </button>
-            </>
-          ) : result.rejected ? (
-            <>
-              <p style={{ margin: "0 0 0.5rem", color: "#b91c1c", fontWeight: 600 }}>
-                {result.message}
-              </p>
-              <ul style={{ margin: 0, paddingLeft: "1.25rem", color: "#b91c1c" }}>
-                {(result.issues || []).map((issue, i) => (
-                  <li key={i}>{issue}</li>
-                ))}
-              </ul>
+              {result.different_patients && (
+                <p style={{ margin: "0 0 1rem", color: "#b45309", fontWeight: 600 }}>
+                  {result.different_patients}
+                </p>
+              )}
+              {result.studies.map((st, i) => (
+                <div
+                  key={i}
+                  style={{ marginBottom: i < (result.studies?.length ?? 1) - 1 ? "1.5rem" : 0 }}
+                >
+                  <p style={{ margin: "0 0 0.5rem", fontWeight: 600, fontSize: "1.1rem" }}>
+                    Patient: {st.patient_name}
+                  </p>
+                  <p style={{ margin: "0 0 0.5rem", color: "#444" }}>
+                    Diagnosis: <strong>left blank for the physician to select</strong>
+                  </p>
+                  {st.notes.length > 0 && (
+                    <div
+                      style={{
+                        margin: "0 0 0.75rem",
+                        padding: "0.75rem",
+                        backgroundColor: "#fffbeb",
+                        border: "1px solid #fcd34d",
+                        borderRadius: "6px",
+                        color: "#92400e",
+                        fontSize: "0.9rem",
+                      }}
+                    >
+                      <strong>Flagged. The PI was still created:</strong>
+                      <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.25rem" }}>
+                        {st.notes.map((n, j) => (
+                          <li key={j}>{n}</li>
+                        ))}
+                      </ul>
+                      {st.needs_patient_text && (
+                        <p style={{ margin: "0.5rem 0 0" }}>
+                          Patient redo text needed: &quot;{st.patient_text}&quot;
+                          <br />
+                          <em>Automatic sending to the patient is not connected yet.</em>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <p style={{ margin: "0 0 1rem", color: "#444", fontSize: "0.9rem" }}>
+                    Files: {st.excel_filename}
+                    {st.hst_pdf_names.map((n) => (
+                      <span key={n}>
+                        <br />
+                        {n}
+                      </span>
+                    ))}
+                  </p>
+                  <button
+                    onClick={() => downloadExcel(st.excel_base64, st.excel_filename)}
+                    style={{
+                      backgroundColor: "#16a34a",
+                      color: "white",
+                      border: "none",
+                      padding: "0.6rem 1.5rem",
+                      borderRadius: "6px",
+                      fontSize: "0.95rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Download Excel Report
+                  </button>
+                </div>
+              ))}
+              {result.drive_links && result.drive_links.length > 0 && (
+                <div style={{ margin: "1.25rem 0 0", fontSize: "0.9rem" }}>
+                  <strong>Filed in Google Drive:</strong>
+                  <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.25rem" }}>
+                    {result.drive_links.map((f) => (
+                      <li key={f.url}>
+                        <a href={f.url} target="_blank" rel="noreferrer">
+                          {f.name}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {result.filing_error && (
+                <p style={{ margin: "1rem 0 0", color: "#b45309", fontSize: "0.9rem" }}>
+                  Could not file to Google Drive: {result.filing_error}. The Excel is still available above.
+                </p>
+              )}
             </>
           ) : (
             <p style={{ margin: 0, color: "#b91c1c" }}>

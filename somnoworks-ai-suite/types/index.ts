@@ -30,21 +30,25 @@ export interface ProcessPatientRequest {
   referring_doctor?: string;
   referral_date?: string;
   test_type?: string;
-  google_drive_folder_id?: string;  // HST folder ID in Drive
+}
+
+export interface StudyResult {
+  patient_name: string;
+  name_missing: boolean;            // true when the report had a blank name (file uses a fallback)
+  notes: string[];                  // everything flagged, one line each, prefixed with the file name
+  needs_patient_text: boolean;      // true when the patient should get the redo text
+  patient_text?: string;            // exact wording for the patient
+  suggested_diagnosis?: string;     // AHI-based reference only; NOT written to the report
+  excel_base64: string;             // populated PI Excel as base64
+  excel_filename: string;           // "PI - Last, First.xlsx"
+  hst_pdf_names: string[];          // "HST - Last, First - 1.pdf" (and - 2)
 }
 
 export interface ProcessPatientResponse {
   success: boolean;
-  rejected?: boolean;               // true when validation rules rejected the study
-  issues?: string[];                // one line per problem, e.g. "file.pdf: missing height"
-  message?: string;                 // precise rejection alert for the office
-  patient_name?: string;
-  suggested_diagnosis?: string;     // AHI-based reference only; NOT written to the report
-  excel_base64?: string;            // populated PI Excel as base64
-  excel_filename?: string;          // "PI - Last, First.xlsx"
-  hst_pdf_name_1?: string;          // "HST - Last, First - 1.pdf"
-  hst_pdf_name_2?: string;
-  drive_file_id_1?: string;         // Google Drive file ID after upload
-  drive_file_id_2?: string;
+  studies?: StudyResult[];          // one normally; two when the two files are different patients
+  different_patients?: string;      // set when the two files do not belong to one patient
+  drive_links?: { kind: "HST" | "PI"; name: string; id: string; url: string }[]; // filed in Drive
+  filing_error?: string;            // Drive filing failed; the Excel is still returned
   error?: string;
 }
