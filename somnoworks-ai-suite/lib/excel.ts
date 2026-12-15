@@ -1,8 +1,6 @@
-import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { SleepStudyData } from "@/types";
 import { cleanName, studyDateValue } from "@/lib/naming";
-
-const BLACK = { argb: "FF000000" };
 
 function parseDate(dateStr: string): string {
   if (!dateStr) return "";
@@ -30,6 +28,18 @@ export function suggestDiagnosis(ahi: number | null): string {
   return "SEVERE";
 }
 
+// XML-escape text and strip characters that are illegal in XML 1.0.
+function xmlText(v: string): string {
+  return v
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+// Fills the template by editing its sheet XML directly. The template is never re-saved
+// through a spreadsheet library, so Excel opens exactly what was designed. Styles in the
+// template cells are already black and not bold.
 export async function populateExcel(
   templateBase64: string,
   night1: SleepStudyData,
@@ -38,17 +48,26 @@ export async function populateExcel(
   referralDate = "",
   testType = "HST"
 ): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(Buffer.from(templateBase64, "base64") as unknown as ExcelJS.Buffer);
-  const ws = wb.worksheets[0];
+  const zip = await JSZip.loadAsync(Buffer.from(templateBase64, "base64"));
+  const sheetPath = "xl/worksheets/sheet1.xml";
+  const file = zip.file(sheetPath);
+  if (!file) throw new Error("Template sheet1.xml not found");
+  let xml = await file.async("string");
 
-  // Writing through ExcelJS keeps the template's borders, fills, bold and merged cells.
-  // Values are always black, per Joe.
   function setCell(addr: string, value: string | number | null) {
     if (value === null || value === undefined || value === "") return;
-    const cell = ws.getCell(addr);
-    cell.value = value;
-    cell.font = { ...cell.font, color: BLACK, bold: false };
+    const re = new RegExp(`<c r="${addr}"((?: [a-zA-Z:]+="[^"]*")*?)\\s*(?:/>|>[\\s\\S]*?</c>)`);
+    const m = xml.match(re);
+    if (!m) return;
+    const style = (m[1].match(/ s="(\d+)"/) || [])[1];
+    const sAttr = style ? ` s="${style}"` : "";
+    let cell: string;
+    if (typeof value === "number" && isFinite(value)) {
+      cell = `<c r="${addr}"${sAttr} t="n"><v>${value}</v></c>`;
+    } else {
+      cell = `<c r="${addr}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${xmlText(String(value))}</t></is></c>`;
+    }
+    xml = xml.replace(re, () => cell);
   }
 
   // Patient info
@@ -99,8 +118,9 @@ export async function populateExcel(
 
   // Diagnosis (B24) is intentionally left blank: the physician selects it.
 
-  const out = await wb.xlsx.writeBuffer();
-  return Buffer.from(out as ArrayBuffer);
+  zip.file(sheetPath, xml);
+  const out = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  return out;
 }
 
 // Highest AHI across nights, used only for the reference suggestion.
