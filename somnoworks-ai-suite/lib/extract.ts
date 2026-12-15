@@ -9,7 +9,10 @@ If a value is not present in the report, use null.
 IMPORTANT NOTES:
 - Patient First Name and Last Name fields may be BLANK. If blank, return null.
 - AHI: use the total AHI value shown in the header (e.g. "AHI: 1.3 times/hour").
-- For 4% desaturation column values: if the report shows "--" or "0", return null.
+- The Respiratory Event Summary has a 3% block and a 4% block (the right-hand half). Each block has Apnea, Hypopnea and "Apnea / Hypopnea" columns.
+- ahi_3pct = the "Index(times/hour)" value in the 3% block's "Apnea / Hypopnea" column. ahi_4pct = the "Index(times/hour)" value in the 4% block's "Apnea / Hypopnea" column (the LAST value of the Index row). If the header shows a single AHI, it equals the 3% value.
+- rdi_3pct / rdi_4pct = the RDI row values for the 3% and 4% halves. odi_3pct / odi_4pct = the ODI row values for the 3% and 4% halves. These rows have one value per half, so the 4% value is the second number on the row.
+- A 4% value of "0" must be returned as "0". Only return null for a 4% value shown as "--" or genuinely absent.
 - Heart Rate Mean: use the TOTAL column value from "Mean PR(bpm)" row (last number).
 - O2 Mean: use the TOTAL column value from "Mean SpO2(%)" row (last number).
 - T90/T85: if shown as "--", return null. If shown as "0min (0%)" return "0".

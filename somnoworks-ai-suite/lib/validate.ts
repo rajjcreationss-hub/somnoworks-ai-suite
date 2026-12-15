@@ -66,5 +66,11 @@ export function checkNight(data: SleepStudyData): NightCheck {
     redoText = true;
   }
 
+  // 4% values are filled from the report; if they could not be read, tell the office.
+  const missing4: string[] = [];
+  if (!hasNumber(data.ahi_4pct)) missing4.push("AHI");
+  if (!hasNumber(data.rdi_4pct)) missing4.push("RDI");
+  if (missing4.length) notes.push(`4% ${joinList(missing4)} not found on the report`);
+
   return { notes, redoText };
 }
