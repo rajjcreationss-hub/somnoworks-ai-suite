@@ -6,6 +6,9 @@ export default function Home() {
   const [night1, setNight1] = useState<File | null>(null);
   const [night2, setNight2] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [choices, setChoices] = useState<Record<number, { diagnosis: string; doctor: string }>>({});
+  const [pdfBusy, setPdfBusy] = useState<number | null>(null);
+  const [pdfError, setPdfError] = useState<string>("");
   const [result, setResult] = useState<{
     success: boolean;
     studies?: {
@@ -14,6 +17,8 @@ export default function Home() {
       notes: string[];
       needs_patient_text: boolean;
       patient_text?: string;
+      pi_data: unknown;
+      pdf_filename: string;
       excel_base64: string;
       excel_filename: string;
       hst_pdf_names: string[];
@@ -59,6 +64,45 @@ export default function Home() {
       setResult({ success: false, error: String(e) });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const DIAGNOSES = [
+    "NO CLINICAL SIGNS OF OSA",
+    "MILD",
+    "MODERATE",
+    "SEVERE",
+    "SNORING",
+    "OTHER FATIGUE",
+  ];
+  const DOCTORS = [{ id: "vadhan", label: "Deepak Vadhan \u2013 MD" }];
+
+  const downloadPdf = async (i: number, piData: unknown, filename: string) => {
+    const c = choices[i];
+    if (!c?.diagnosis) return;
+    setPdfBusy(i);
+    setPdfError("");
+    try {
+      const res = await fetch("/api/pi-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pi_data: piData, diagnosis: c.diagnosis, doctor_id: c.doctor }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Could not build the PDF" }));
+        throw new Error(err.error || "Could not build the PDF");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "PI.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(null);
     }
   };
 
@@ -146,9 +190,42 @@ export default function Home() {
                   <p style={{ margin: "0 0 0.5rem", fontWeight: 600, fontSize: "1.1rem" }}>
                     Patient: {st.patient_name}
                   </p>
-                  <p style={{ margin: "0 0 0.5rem", color: "#444" }}>
-                    Diagnosis: <strong>left blank for the physician to select</strong>
-                  </p>
+                  <div style={{ margin: "0 0 0.75rem", display: "grid", gap: "0.5rem" }}>
+                    <label style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                      Diagnosis (physician selects)
+                      <select
+                        value={choices[i]?.diagnosis ?? ""}
+                        onChange={(e) =>
+                          setChoices((c) => ({ ...c, [i]: { doctor: c[i]?.doctor ?? "", diagnosis: e.target.value } }))
+                        }
+                        style={{ display: "block", width: "100%", padding: "0.5rem", marginTop: "0.25rem", fontSize: "1rem" }}
+                      >
+                        <option value="">Select a diagnosis...</option>
+                        {DIAGNOSES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                      Signing physician
+                      <select
+                        value={choices[i]?.doctor ?? ""}
+                        onChange={(e) =>
+                          setChoices((c) => ({ ...c, [i]: { diagnosis: c[i]?.diagnosis ?? "", doctor: e.target.value } }))
+                        }
+                        style={{ display: "block", width: "100%", padding: "0.5rem", marginTop: "0.25rem", fontSize: "1rem" }}
+                      >
+                        <option value="">Leave signature blank</option>
+                        {DOCTORS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                   {st.notes.length > 0 && (
                     <div
                       style={{
@@ -186,6 +263,22 @@ export default function Home() {
                     ))}
                   </p>
                   <button
+                    onClick={() => downloadPdf(i, st.pi_data, st.pdf_filename)}
+                    disabled={!choices[i]?.diagnosis || pdfBusy === i}
+                    style={{
+                      backgroundColor: !choices[i]?.diagnosis || pdfBusy === i ? "#9ca3af" : "#1a56db",
+                      color: "white",
+                      border: "none",
+                      padding: "0.6rem 1.5rem",
+                      borderRadius: "6px",
+                      fontSize: "0.95rem",
+                      cursor: !choices[i]?.diagnosis || pdfBusy === i ? "not-allowed" : "pointer",
+                      marginRight: "0.5rem",
+                    }}
+                  >
+                    {pdfBusy === i ? "Building PDF..." : "Download PDF"}
+                  </button>
+                  <button
                     onClick={() => downloadExcel(st.excel_base64, st.excel_filename)}
                     style={{
                       backgroundColor: "#16a34a",
@@ -197,10 +290,13 @@ export default function Home() {
                       cursor: "pointer",
                     }}
                   >
-                    Download Excel Report
+                    Download Excel (blank diagnosis)
                   </button>
                 </div>
               ))}
+              {pdfError && (
+                <p style={{ margin: "1rem 0 0", color: "#b91c1c", fontSize: "0.9rem" }}>PDF error: {pdfError}</p>
+              )}
               {result.drive_links && result.drive_links.length > 0 && (
                 <div style={{ margin: "1.25rem 0 0", fontSize: "0.9rem" }}>
                   <strong>Filed in Google Drive:</strong>

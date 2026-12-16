@@ -1,0 +1,246 @@
+{
+ "MILD": {
+  "intro": [
+   [
+    "In the absence of significant co-morbidities, clinical guidelines typically rate the severity of Obstructive Sleep Apnea",
+    false
+   ],
+   [
+    "based on the level of AHI:",
+    false
+   ]
+  ],
+  "rest": [
+   [
+    "RECOMMENDATION:",
+    true
+   ],
+   [
+    "1.Proper sleep hygiene should be reviewed.",
+    false
+   ],
+   [
+    "2.This patient has mild OSA. For symptomatic mild obstructive sleep apnea, patient preference and compliance",
+    false
+   ],
+   [
+    "     impacts efficacious outcomes. Therapeutic options include:",
+    false
+   ],
+   [
+    "a.Consider treatment with nasal continuous positive airway pressure (CPAP). If the patient chooses CPAP therapy,",
+    false
+   ],
+   [
+    "    PAP interface (mask) fitted for patient comfort, heated humidification & PAP compliance monitoring",
+    false
+   ],
+   [
+    "    As an alternative, an Auto PAP with pressure range 5-20 cmH20 with download is an option.",
+    false
+   ],
+   [
+    "    Consider PAP interface (mask) fitted for patient comfort, heated humidification & PAP compliance monitoring (1/3/12 months after PAP initiation).",
+    false
+   ],
+   [
+    "b.An ENT evaluation may be beneficial for patients suspected of having an unusual or poorly explained obstruction of the     upper airway and possible treatment options.",
+    false
+   ],
+   [
+    "c.The patient may benefit from the use of a nocturnal mandibular repositioning appliance. If that line of therapy is to be pursued,",
+    false
+   ],
+   [
+    "    the patient should be evaluated by a dentist specialized in the treatment of sleep related breathing disorders.",
+    false
+   ],
+   [
+    "DISEASE MANAGEMENT CONSIDERATIONS:",
+    true
+   ],
+   [
+    "1.Consider behavioral therapy such as weight reduction appropriate for this patient.",
+    false
+   ],
+   [
+    "2.Consider advising patient against the use of alcohol or sedatives as these substances can worsen excessive daytime sleepiness and respiratory disturbances of sleep.",
+    false
+   ],
+   [
+    "3.Consider advising patient against participating in potentially dangerous activities while drowsy such as operating a motor vehicle, heavy equipment or power tools as it can put them and others in danger.",
+    false
+   ],
+   [
+    "4.Consider advising patient of long term consequence of OSA if left untreated, need for treatment and close follow up.",
+    false
+   ],
+   [
+    "5.Perioperative complications are more likely during surgery or recovery as a result of general anesthesia, sedatives and/or narcotic pain relief medication in a patient with significant untreated OSA. Routine follow-up efficacy testing should be performed when non-CPAP therapies are prescribed since weight gain, age, alcohol consumption, and/or time spent sleeping supine can increase OSA severity.",
+    false
+   ]
+  ]
+ },
+ "MODERATE": {
+  "intro": [
+   [
+    "In the absence of significant co-morbidities, clinical guidelines typically rate the severity of Obstructive Sleep Apnea",
+    false
+   ],
+   [
+    "based on the level of AHI:",
+    false
+   ]
+  ],
+  "rest": [
+   [
+    "RECOMMENDATION:",
+    true
+   ],
+   [
+    "1.Proper sleep hygiene should be reviewed.",
+    false
+   ],
+   [
+    "2.This patient has Moderate  OSA. For symptomatic mild obstructive sleep apnea, patient preference and compliance",
+    false
+   ],
+   [
+    "     impacts efficacious outcomes. Therapeutic options include:",
+    false
+   ],
+   [
+    "a.Consider treatment with nasal continuous positive airway pressure (CPAP). If the patient chooses CPAP therapy,",
+    false
+   ],
+   [
+    "    PAP interface (mask) fitted for patient comfort, heated humidification & PAP compliance monitoring",
+    false
+   ],
+   [
+    "    As an alternative, an Auto PAP with pressure range 5-20 cmH20 with download is an option.",
+    false
+   ],
+   [
+    "    Consider PAP interface (mask) fitted for patient comfort, heated humidification & PAP compliance monitoring (1/3/12 months after PAP initiation).",
+    false
+   ],
+   [
+    "b.An ENT evaluation may be beneficial for patients suspected of having an unusual or poorly explained obstruction of the  upper airway and possible treatment options.",
+    false
+   ],
+   [
+    "c.The patient may benefit from the use of a nocturnal mandibular repositioning appliance. If that line of therapy is to be pursued,",
+    false
+   ],
+   [
+    "    the patient should be evaluated by a dentist specialized in the treatment of sleep related breathing disorders.",
+    false
+   ],
+   [
+    "DISEASE MANAGEMENT CONSIDERATIONS:",
+    true
+   ],
+   [
+    "1.Consider behavioral therapy such as weight reduction appropriate for this patient.",
+    false
+   ],
+   [
+    "2.Consider advising patient against the use of alcohol or sedatives as these substances can worsen excessive daytime sleepiness and respiratory disturbances of sleep.",
+    false
+   ],
+   [
+    "3.Consider advising patient against participating in potentially dangerous activities while drowsy such as operating a motor vehicle, heavy equipment or power tools as it can put them and others in danger.",
+    false
+   ],
+   [
+    "4.Consider advising patient of long term consequence of OSA if left untreated, need for treatment and close follow up.",
+    false
+   ],
+   [
+    "5.Perioperative complications are more likely during surgery or recovery as a result of general anesthesia, sedatives and/or narcotic pain relief medication in a patient with significant untreated OSA. Routine follow-up efficacy testing should be performed when non-CPAP therapies are prescribed since weight gain, age, alcohol consumption, and/or time spent sleeping supine can increase OSA severity.",
+    false
+   ]
+  ]
+ },
+ "SEVERE": {
+  "intro": [
+   [
+    "In the absence of significant co-morbidities, clinical guidelines typically rate the severity of Obstructive Sleep Apnea",
+    false
+   ],
+   [
+    "based on the level of AHI:",
+    false
+   ]
+  ],
+  "rest": [
+   [
+    "RECOMMENDATION:",
+    true
+   ],
+   [
+    "1.Proper sleep hygiene should be reviewed.",
+    false
+   ],
+   [
+    "2.Consider nasal continuous positive airway pressure (CPAP) as the initial treatment choice for severe obstructive sleep apnea. If the patient chooses CPAP therapy, a nocturnal PSG with CPAP titration is recommended. As an alternative, an Auto PAP with pressure range 5-20 cmH20 with download is an option. Consider PAP interface (mask) fitted for patient comfort, heated humidification & PAP compliance monitoring (1month, 3 months & 12 months after PAP initiation).",
+    false
+   ],
+   [
+    "3.Positive airway pressure therapy (PAP) is the first line of treatment for patient with severe OSA. Alternative treatment for severe OSA in patients who cannot tolerate and have failed or refused CPAP therapy includes:",
+    false
+   ],
+   [
+    "a.The patient may benefit from the use of a nocturnal mandibular repositioning appliance. If that line of therapy is to be pursued, the patient should be evaluated by a dentist specialized in the treatment of sleep related breathing disorders.",
+    false
+   ],
+   [
+    "b.An ENT evaluation may be beneficial for patients suspected of having an unusual or poorly explained obstruction of the upper airway and possible treatment options.",
+    false
+   ]
+  ]
+ },
+ "NO CLINICAL SIGNS OF OSA": {
+  "intro": [
+   [
+    "In the absence of significant co-morbidities, clinical guidelines typically rate the severity of Obstructive Sleep Apnea",
+    false
+   ]
+  ],
+  "rest": [
+   [
+    "RECOMMENDATION:",
+    true
+   ],
+   [
+    "1.The patient should review the study results with the referring physician.",
+    false
+   ],
+   [
+    "2.The overall AHI in this study is within the normal range i.e. not suggestive of sleep apnea.",
+    false
+   ],
+   [
+    "3.Weight loss is recommended in order to likely decrease the severity of snoring.",
+    false
+   ],
+   [
+    "4.Driving and other related precautions are advised since these activities can be affected by daytime sleepiness and/or fatigue.",
+    false
+   ],
+   [
+    "NOTE:",
+    false
+   ],
+   [
+    "1. The home sleep study can underestimate the overall AHI. If the impression based on this study is not consistent with the clinical impression, please consider an in-lab sleep study which is more sensitive in diagnosing upper airway resistance syndrome and mild sleep apnea.",
+    false
+   ],
+   [
+    "2. Excessive daytime sleepiness: The patient has endorsed symptoms suggestive of significant excessive daytime sleepiness (ESS «ESS»/24). The findings on this sleep study do not account for the reported severity of sleepiness. Consider alternate causes of daytime sleepiness such as narcolepsy, idiopathic hypersomnolence, sleep deprivation, medical/psychiatry conditions, etc. Clinical correlation is needed.",
+    false
+   ]
+  ]
+ }
+}

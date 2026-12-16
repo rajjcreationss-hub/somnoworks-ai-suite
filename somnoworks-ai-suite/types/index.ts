@@ -39,6 +39,14 @@ export interface StudyResult {
   needs_patient_text: boolean;      // true when the patient should get the redo text
   patient_text?: string;            // exact wording for the patient
   suggested_diagnosis?: string;     // AHI-based reference only; NOT written to the report
+  pi_data: {                        // everything the PDF needs once the physician picks a diagnosis
+    night1: SleepStudyData;
+    night2: SleepStudyData | null;
+    referring_doctor: string;
+    referral_date: string;
+    test_type: string;
+  };
+  pdf_filename: string;             // "PI - Last, First.pdf"
   excel_base64: string;             // populated PI Excel as base64
   excel_filename: string;           // "PI - Last, First.xlsx"
   hst_pdf_names: string[];          // "HST - Last, First - 1.pdf" (and - 2)

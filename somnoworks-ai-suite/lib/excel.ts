@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { SleepStudyData } from "@/types";
 import { cleanName, studyDateValue } from "@/lib/naming";
 
-function parseDate(dateStr: string): string {
+export function parseDate(dateStr: string): string {
   if (!dateStr) return "";
   // Already MM/DD/YYYY
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return dateStr;
@@ -14,7 +14,7 @@ function parseDate(dateStr: string): string {
   return dateStr;
 }
 
-function safeNum(val: string | null | undefined): number | null {
+export function safeNum(val: string | null | undefined): number | null {
   if (val === null || val === undefined || val === "") return null;
   const n = parseFloat(String(val).replace("%", "").trim());
   return isNaN(n) ? null : n;
@@ -78,7 +78,7 @@ export async function populateExcel(
   setCell("H5", night1.gender);
   setCell("H6", night1.height);
   setCell("H7", night1.weight);
-  setCell("H8", (night1.bmi ?? "").replace(/[^\d.]/g, ""));
+  setCell("H8", ((night1.bmi ?? "").match(/\d+(?:\.\d+)?/) || [""])[0]);
 
   // Study dates (route sorts the nights, so Night 1 is the earlier study)
   setCell("B4", parseDate(night1.study_date));
