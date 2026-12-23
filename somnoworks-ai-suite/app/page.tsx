@@ -226,7 +226,7 @@ export default function Home() {
                       </select>
                     </label>
                   </div>
-                  {st.notes.length > 0 && (
+                  {st.needs_patient_text && (
                     <div
                       style={{
                         margin: "0 0 0.75rem",
@@ -238,19 +238,14 @@ export default function Home() {
                         fontSize: "0.9rem",
                       }}
                     >
-                      <strong>Flagged. The PI was still created:</strong>
-                      <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.25rem" }}>
-                        {st.notes.map((n, j) => (
-                          <li key={j}>{n}</li>
-                        ))}
-                      </ul>
-                      {st.needs_patient_text && (
-                        <p style={{ margin: "0.5rem 0 0" }}>
-                          Patient redo text needed: &quot;{st.patient_text}&quot;
-                          <br />
-                          <em>Automatic sending to the patient is not connected yet.</em>
-                        </p>
-                      )}
+                      <strong>Text to patient:</strong>
+                      <p style={{ margin: "0.25rem 0 0.5rem" }}>{st.patient_text}</p>
+                      <button
+                        onClick={() => navigator.clipboard?.writeText(st.patient_text ?? "")}
+                        style={{ padding: "0.3rem 0.8rem", fontSize: "0.85rem", cursor: "pointer" }}
+                      >
+                        Copy text
+                      </button>
                     </div>
                   )}
                   <p style={{ margin: "0 0 1rem", color: "#444", fontSize: "0.9rem" }}>
